@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'models.dart';
+import 'api_service.dart';
 import 'customize_screen.dart';
 import 'order_summary_screen.dart';
 
@@ -13,11 +14,18 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   final List<OrderItem> _cart = [];
+  late Future<List<Pizza>> _pizzasFuture;
 
   static const Color _red = Color(0xFFD62828);
   static const Color _cream = Color(0xFFFFF8F0);
   static const Color _dark = Color(0xFF1A0A00);
   static const Color _gold = Color(0xFFE8A020);
+
+  @override
+  void initState() {
+    super.initState();
+    _pizzasFuture = ApiService.fetchPizzas();
+  }
 
   double get _cartTotal =>
       _cart.fold(0, (sum, item) => sum + item.totalPrice);
@@ -207,12 +215,18 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ),
                   const Spacer(),
-                  Text(
-                    '${kPizzas.length} pizzas',
-                    style: GoogleFonts.lato(
-                      fontSize: 13,
-                      color: Colors.grey[600],
-                    ),
+                  FutureBuilder<List<Pizza>>(
+                    future: _pizzasFuture,
+                    builder: (context, snapshot) {
+                      final count = snapshot.data?.length ?? 0;
+                      return Text(
+                        '$count pizzas',
+                        style: GoogleFonts.lato(
+                          fontSize: 13,
+                          color: Colors.grey[600],
+                        ),
+                      );
+                    },
                   ),
                 ],
               ),
@@ -222,29 +236,107 @@ class _HomeScreenState extends State<HomeScreen> {
           // ── Pizza Grid ───────────────────────────────────
           SliverPadding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 100),
-            sliver: SliverGrid(
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 2,
-                childAspectRatio: 1.1,
-                crossAxisSpacing: 12,
-                mainAxisSpacing: 12,
-              ),
-              delegate: SliverChildBuilderDelegate(
-                (context, index) => _PizzaCard(
-                  pizza: kPizzas[index],
-                  onCustomize: () async {
-                    final item = await Navigator.push<OrderItem>(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) =>
-                            CustomizeScreen(pizza: kPizzas[index]),
+            sliver: FutureBuilder<List<Pizza>>(
+              future: _pizzasFuture,
+              builder: (context, snapshot) {
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return SliverToBoxAdapter(
+                    child: Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(40),
+                        child: Column(
+                          children: [
+                            const CircularProgressIndicator(
+                              valueColor:
+                                  AlwaysStoppedAnimation<Color>(_red),
+                            ),
+                            const SizedBox(height: 16),
+                            Text(
+                              'Loading pizzas...',
+                              style: GoogleFonts.lato(
+                                color: Colors.grey[600],
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                    );
-                    if (item != null) _addToCart(item);
-                  },
-                ),
-                childCount: kPizzas.length,
-              ),
+                    ),
+                  );
+                } else if (snapshot.hasError) {
+                  return SliverToBoxAdapter(
+                    child: Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(40),
+                        child: Column(
+                          children: [
+                            const Icon(Icons.error_outline,
+                                size: 48, color: _red),
+                            const SizedBox(height: 16),
+                            Text(
+                              'Error loading pizzas',
+                              style: GoogleFonts.playfairDisplay(
+                                fontSize: 18,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              snapshot.error.toString(),
+                              textAlign: TextAlign.center,
+                              style: GoogleFonts.lato(
+                                fontSize: 12,
+                                color: Colors.grey[600],
+                              ),
+                            ),
+                            const SizedBox(height: 20),
+                            ElevatedButton(
+                              onPressed: () =>
+                                  setState(() => _pizzasFuture =
+                                      ApiService.fetchPizzas()),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: _red,
+                              ),
+                              child: Text(
+                                'Retry',
+                                style: GoogleFonts.lato(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  );
+                }
+
+                final pizzas = snapshot.data ?? [];
+                return SliverGrid(
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 2,
+                    childAspectRatio: 1.1,
+                    crossAxisSpacing: 12,
+                    mainAxisSpacing: 12,
+                  ),
+                  delegate: SliverChildBuilderDelegate(
+                    (context, index) => _PizzaCard(
+                      pizza: pizzas[index],
+                      onCustomize: () async {
+                        final item = await Navigator.push<OrderItem>(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) =>
+                                CustomizeScreen(pizza: pizzas[index]),
+                          ),
+                        );
+                        if (item != null) _addToCart(item);
+                      },
+                    ),
+                    childCount: pizzas.length,
+                  ),
+                );
+              },
             ),
           ),
         ],
@@ -284,9 +376,6 @@ class _PizzaCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final minPrice = pizza.sizePrices.values.reduce(
-        (a, b) => a < b ? a : b);
-
     return GestureDetector(
       onTap: onCustomize,
       child: Container(
@@ -304,7 +393,7 @@ class _PizzaCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Pizza emoji — replaces image
+            // Pizza emoji 
             ClipRRect(
               borderRadius:
                   const BorderRadius.vertical(top: Radius.circular(16)),
@@ -347,7 +436,7 @@ class _PizzaCard extends StatelessWidget {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(
-                        'From \$${minPrice.toStringAsFixed(2)}',
+                        'From \$${pizza.basePrice.toStringAsFixed(2)}',
                         style: GoogleFonts.lato(
                           fontSize: 11,
                           fontWeight: FontWeight.w700,

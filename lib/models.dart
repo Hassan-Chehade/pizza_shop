@@ -1,27 +1,111 @@
 class Pizza {
+  final int id;
   final String name;
   final String description;
-  final String emoji;
-  final Map<String, double> sizePrices; // size -> base price
+  final double basePrice;
+  final String? imageUrl;
+  final int? categoryId;
+  final String? categoryName;
+  final List<Topping> toppings;
 
   const Pizza({
+    required this.id,
     required this.name,
     required this.description,
-    required this.emoji,
-    required this.sizePrices,
+    required this.basePrice,
+    this.imageUrl,
+    this.categoryId,
+    this.categoryName,
+    this.toppings = const [],
   });
+
+  factory Pizza.fromJson(Map<String, dynamic> json) {
+    return Pizza(
+      id: json['id'] as int,
+      name: json['name'] as String,
+      description: json['description'] as String? ?? '',
+      basePrice: double.parse(json['base_price'].toString()),
+      imageUrl: json['image_url'] as String?,
+      categoryId: json['category_id'] as int?,
+      categoryName: json['category_name'] as String?,
+      toppings: (json['toppings'] as List<dynamic>?)
+              ?.map((t) => Topping.fromJson(t as Map<String, dynamic>))
+              .toList() ??
+          [],
+    );
+  }
+}
+
+class PizzaSize {
+  final int id;
+  final String name;
+  final double price;
+
+  const PizzaSize({
+    required this.id,
+    required this.name,
+    required this.price,
+  });
+
+  factory PizzaSize.fromJson(Map<String, dynamic> json) {
+    return PizzaSize(
+      id: json['id'] as int,
+      name: json['name'] as String,
+      price: double.parse(json['price'].toString()),
+    );
+  }
+}
+
+class Crust {
+  final int id;
+  final String name;
+  final double price;
+
+  const Crust({
+    required this.id,
+    required this.name,
+    required this.price,
+  });
+
+  factory Crust.fromJson(Map<String, dynamic> json) {
+    return Crust(
+      id: json['id'] as int,
+      name: json['name'] as String,
+      price: double.parse(json['price'].toString()),
+    );
+  }
 }
 
 class Topping {
+  final int id;
   final String name;
-  final String emoji;
   final double price;
 
   const Topping({
+    required this.id,
     required this.name,
-    required this.emoji,
     required this.price,
   });
+
+  factory Topping.fromJson(Map<String, dynamic> json) {
+    return Topping(
+      id: json['id'] as int,
+      name: json['name'] as String,
+      price: double.parse(json['price'].toString()),
+    );
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is Topping &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          name == other.name &&
+          price == other.price;
+
+  @override
+  int get hashCode => id.hashCode ^ name.hashCode ^ price.hashCode;
 }
 
 class OrderItem {
@@ -30,6 +114,8 @@ class OrderItem {
   final List<Topping> extraToppings;
   final int quantity;
   final String crust;
+  final double sizePrice;
+  final double crustPrice;
 
   const OrderItem({
     required this.pizza,
@@ -37,72 +123,18 @@ class OrderItem {
     required this.extraToppings,
     required this.quantity,
     required this.crust,
+    required this.sizePrice,
+    required this.crustPrice,
   });
 
   double get unitPrice {
-    double base = pizza.sizePrices[size]!;
+    double base = pizza.basePrice;
     double toppingTotal =
         extraToppings.fold(0, (sum, t) => sum + t.price);
-    double crustExtra = crust == 'Stuffed Crust' ? 2.0 : 0.0;
-    return base + toppingTotal + crustExtra;
+    return base + sizePrice + crustPrice + toppingTotal;
   }
 
   double get totalPrice => unitPrice * quantity;
 
   String get sizeLabel => size;
 }
-
-// ── Static data ──────────────────────────────────────────────
-
-const List<Pizza> kPizzas = [
-  Pizza(
-    name: 'Margherita',
-    description: 'Tomato sauce, mozzarella, fresh basil',
-    emoji: '🍕',
-    sizePrices: {'Small': 7.99, 'Medium': 10.99, 'Large': 13.99},
-  ),
-  Pizza(
-    name: 'Pepperoni',
-    description: 'Tomato sauce, mozzarella, pepperoni slices',
-    emoji: '🍕',
-    sizePrices: {'Small': 8.99, 'Medium': 11.99, 'Large': 14.99},
-  ),
-  Pizza(
-    name: 'BBQ Chicken',
-    description: 'BBQ sauce, grilled chicken, red onion, cheddar',
-    emoji: '🍕',
-    sizePrices: {'Small': 9.99, 'Medium': 12.99, 'Large': 15.99},
-  ),
-  Pizza(
-    name: 'Veggie Supreme',
-    description: 'Tomato sauce, bell peppers, olives, mushrooms, onion',
-    emoji: '🍕',
-    sizePrices: {'Small': 8.49, 'Medium': 11.49, 'Large': 14.49},
-  ),
-  Pizza(
-    name: 'Meat Lovers',
-    description: 'Tomato sauce, beef, sausage, pepperoni, bacon',
-    emoji: '🍕',
-    sizePrices: {'Small': 10.99, 'Medium': 13.99, 'Large': 17.99},
-  ),
-  Pizza(
-    name: 'Four Cheese',
-    description: 'Mozzarella, cheddar, parmesan, gorgonzola',
-    emoji: '🍕',
-    sizePrices: {'Small': 9.49, 'Medium': 12.49, 'Large': 15.49},
-  ),
-];
-
-const List<Topping> kToppings = [
-  Topping(name: 'Extra Cheese', emoji: '🧀', price: 1.50),
-  Topping(name: 'Mushrooms', emoji: '🍄', price: 1.00),
-  Topping(name: 'Jalapeños', emoji: '🌶️', price: 1.00),
-  Topping(name: 'Black Olives', emoji: '🫒', price: 1.00),
-  Topping(name: 'Bacon Bits', emoji: '🥓', price: 1.50),
-  Topping(name: 'Pineapple', emoji: '🍍', price: 1.00),
-  Topping(name: 'Sun-dried Tomatoes', emoji: '🍅', price: 1.25),
-  Topping(name: 'Spinach', emoji: '🥬', price: 1.00),
-];
-
-const List<String> kSizes = ['Small', 'Medium', 'Large'];
-const List<String> kCrusts = ['Classic', 'Thin Crust', 'Stuffed Crust'];

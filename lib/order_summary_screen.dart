@@ -32,7 +32,7 @@ class _OrderSummaryScreenState extends State<OrderSummaryScreen> {
     _items = List.of(widget.cart);
   }
 
-  // ✅ ONLY TOTAL (no subtotal, no tax)
+  //  TOTAL 
   double get _total =>
       _items.fold(0, (sum, item) => sum + item.totalPrice);
 
