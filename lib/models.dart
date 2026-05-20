@@ -34,6 +34,16 @@ class Pizza {
           [],
     );
   }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'name': name,
+      'description': description,
+      'base_price': basePrice,
+      'image_url': imageUrl,
+      'category_id': categoryId,
+    };
+  }
 }
 
 class PizzaSize {
@@ -53,6 +63,13 @@ class PizzaSize {
       name: json['name'] as String,
       price: double.parse(json['price'].toString()),
     );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'name': name,
+      'price': price,
+    };
   }
 }
 
@@ -74,6 +91,13 @@ class Crust {
       price: double.parse(json['price'].toString()),
     );
   }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'name': name,
+      'price': price,
+    };
+  }
 }
 
 class Topping {
@@ -93,6 +117,13 @@ class Topping {
       name: json['name'] as String,
       price: double.parse(json['price'].toString()),
     );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'name': name,
+      'price': price,
+    };
   }
 
   @override
